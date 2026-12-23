@@ -22,32 +22,42 @@ function handleChange(e){
   })
   console.log(jobpost);  
 }
-async function handleSubmit(e){
+async function handleSubmit(e) {
   e.preventDefault();
+
   console.log("Data being sent:", jobpost);
+
   try {
+    const token = sessionStorage.getItem("token");
+
     const response = await fetch(
-        `${API_URL}/views/jobpost/add'`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({jobpost}),
-        }
+      `${API_URL}/views/jobpost/add`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${token}`
+        },
+        body: JSON.stringify(jobpost)
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(
+        `HTTP ${response.status}: ${JSON.stringify(data)}`
       );
-    // const response=await axios.post(
-    //   'API_URL/jobpost/add',jobpost);
-    //   if(response.ok)
-    //   {
-    //     alert("Job post Added Successfully");
-    //   }
+    }
+
+    alert("Job post added successfully!");
+    console.log(data);
+
   } catch (error) {
-    console.log("Status:", error.response?.status);
-    console.log("Backend error:", error.response?.data);
+    console.error("Error:", error.message);
   }
-  // console.log(fromSubmit);
 }
+  // console.log(fromSubmit);
   return (
     <div>
       <form className='register-form' onSubmit={handleSubmit}>

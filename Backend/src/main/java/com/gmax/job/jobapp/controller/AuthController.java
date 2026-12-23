@@ -1,3 +1,4 @@
+
 package com.gmax.job.jobapp.controller;
 
 import com.gmax.job.jobapp.dto.AuthResponse;
@@ -8,13 +9,9 @@ import com.gmax.job.jobapp.model.User;
 import com.gmax.job.jobapp.repository.UserRepository;
 import com.gmax.job.jobapp.security.JwtService;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
-
-import java.util.Locale;
-import java.util.Map;
 
 @RestController
 @RequestMapping("/api/auth")
@@ -28,74 +25,32 @@ public class AuthController {
             UserRepository userRepository,
             PasswordEncoder passwordEncoder,
             JwtService jwtService) {
-
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
     }
 
-    // Signup
     @PostMapping("/signup")
-    public ResponseEntity<?> signup(
+    public ResponseEntity<AuthResponse> signup(
             @RequestBody SignupRequest request) {
 
-        // Validate input
-        if (request.name() == null || request.name().isBlank()
-                || request.email() == null || request.email().isBlank()
-                || request.password() == null
-                || request.password().length() < 8) {
-
-            return ResponseEntity.badRequest().body(
-                    Map.of(
-                            "message",
-                            "Name and email are required. Password must contain at least 8 characters."
-                    )
-            );
+        if (userRepository.existsByEmail(request.email())) {
+            return ResponseEntity.badRequest().build();
         }
 
-        // Normalize email
-        String email = request.email()
-                .trim()
-                .toLowerCase(Locale.ROOT);
-
-        // Check whether email already exists
-        if (userRepository.existsByEmail(email)) {
-            return ResponseEntity.status(HttpStatus.CONFLICT).body(
-                    Map.of("message", "Email is already registered.")
-            );
-        }
-
-        // Assign role selected on the signup form
-        Role role = request.role();
-
-        if (role == null) {
-            role = Role.JOB_SEEKER;
-        }
-
-        // Allow only supported roles
-        if (role != Role.JOB_SEEKER && role != Role.EMPLOYER) {
-            return ResponseEntity.badRequest().body(
-                    Map.of("message", "Invalid role selected.")
-            );
-        }
-
-        // Create user
         User user = new User();
-        user.setName(request.name().trim());
-        user.setEmail(email);
-        user.setPassword(
-                passwordEncoder.encode(request.password())
-        );
-        user.setRole(role);
+        user.setName(request.name());
+        user.setEmail(request.email().trim().toLowerCase());
+        user.setPassword(passwordEncoder.encode(request.password()));
+        user.setRole(request.role() == null
+                ? Role.JOB_SEEKER
+                : request.role());
 
-        // Save user
         userRepository.save(user);
 
-        // Generate JWT token
         String token = jwtService.generateToken(user);
 
-        // Return saved role to frontend
-        return ResponseEntity.status(HttpStatus.CREATED).body(
+        return ResponseEntity.ok(
                 new AuthResponse(
                         token,
                         user.getName(),
@@ -105,42 +60,19 @@ public class AuthController {
         );
     }
 
-    // Login
     @PostMapping("/login")
-    public ResponseEntity<?> login(
+    public ResponseEntity<AuthResponse> login(
             @RequestBody LoginRequest request) {
 
-        if (request.email() == null
-                || request.password() == null) {
-
-            return ResponseEntity.badRequest().body(
-                    Map.of(
-                            "message",
-                            "Email and password are required."
-                    )
-            );
-        }
-
-        String email = request.email()
-                .trim()
-                .toLowerCase(Locale.ROOT);
-
-        User user = userRepository.findByEmail(email)
+        User user = userRepository
+                .findByEmail(request.email().trim().toLowerCase())
                 .orElse(null);
 
-        if (user == null
-                || !passwordEncoder.matches(
-                request.password(),
-                user.getPassword())) {
-
-            return ResponseEntity
-                    .status(HttpStatus.UNAUTHORIZED)
-                    .body(
-                            Map.of(
-                                    "message",
-                                    "Invalid email or password."
-                            )
-                    );
+        if (user == null ||
+                !passwordEncoder.matches(
+                        request.password(),
+                        user.getPassword())) {
+            return ResponseEntity.status(401).build();
         }
 
         String token = jwtService.generateToken(user);
